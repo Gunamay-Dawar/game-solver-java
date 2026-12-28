@@ -23,4 +23,19 @@ class GrundyTest {
             assertEquals(expected[n], Grundy.grundy(game, n));
         }
     }
+    @Test
+    void kaylesSingleRow() {
+        Kayles kayles = new Kayles();
+        int[] expected = {0, 1, 2, 3, 1, 4, 3, 2, 1, 4};
+        for (int n = 1; n < expected.length; n++) {
+            assertEquals(expected[n], Grundy.grundy(kayles, List.of(n)));
+        }
+    }
+
+    @Test
+    void kaylesSum() {
+        Kayles kayles = new Kayles();
+        // rows of 2 and 3: Grundy values 2 and 3, and 2 XOR 3 = 1
+        assertEquals(1, Grundy.grundy(kayles, List.of(2, 3)));
+    }
 }
