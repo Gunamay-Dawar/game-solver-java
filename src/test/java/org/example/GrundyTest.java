@@ -38,4 +38,18 @@ class GrundyTest {
         // rows of 2 and 3: Grundy values 2 and 3, and 2 XOR 3 = 1
         assertEquals(1, Grundy.grundy(kayles, List.of(2, 3)));
     }
+    @Test
+    void memoMatchesPlainGrundy() {
+        Kayles kayles = new Kayles();
+        for (int n = 1; n <= 9; n++) {
+            MemoGrundy<List<Integer>> memo = new MemoGrundy<>(kayles);
+            assertEquals(Grundy.grundy(kayles, List.of(n)), memo.grundy(List.of(n)));
+        }
+    }
+
+    @Test
+    void kaylesLargeRow() {
+        MemoGrundy<List<Integer>> memo = new MemoGrundy<>(new Kayles());
+        assertEquals(7, memo.grundy(List.of(30)));
+    }
 }

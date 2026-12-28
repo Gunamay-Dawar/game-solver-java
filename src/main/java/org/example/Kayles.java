@@ -2,6 +2,8 @@ package org.example;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Collections;
+
 
 public class Kayles implements Game<List<Integer>> {
 
@@ -27,6 +29,13 @@ public class Kayles implements Game<List<Integer>> {
         copy.remove(i);
         if (left > 0) copy.add(left);
         if (right > 0) copy.add(right);
+        return copy;
+    }
+
+    @Override
+    public List<Integer> canonical(List<Integer> position) {
+        List<Integer> copy = new ArrayList<>(position);
+        Collections.sort(copy);
         return copy;
     }
 }   

@@ -14,5 +14,20 @@ public class Main {
         for (int n = 0; n <= 14; n++) {
             System.out.println(n + " -> " + Grundy.grundy(game, n));
         }
+        long start = System.nanoTime();
+        int g = Grundy.grundy(new Kayles(), List.of(10));
+        long ms = (System.nanoTime() - start) / 1_000_000;
+        System.out.println("Kayles(10) = " + g + " took " + ms + " ms");
+
+        long start2 = System.nanoTime();
+        int g2 = new MemoGrundy<>(new Kayles()).grundy(List.of(10));
+        long ms2 = (System.nanoTime() - start2) / 1_000_000;
+        System.out.println("Memo Kayles(10) = " + g2 + " took " + ms2 + " ms");
+
+        long start3 = System.nanoTime();
+        int g3 = new MemoGrundy<>(new Kayles()).grundy(List.of(30));
+        long ms3 = (System.nanoTime() - start3) / 1_000_000;
+        System.out.println("Memo Kayles(30) = " + g3 + " took " + ms3 + " ms");
     }
+
 }
