@@ -43,3 +43,13 @@ Postgres cache for results, a simple web page, Docker, deployment.
 **Would a HashMap have been just as fast?** Yes, for this project it would have been about as fast, or a bit faster, since it has no database call. Postgres is not faster. What it gives me is that the answers survive when the server stops.
 
 **What I learned:** I learned how to create a table in Postgres and use a primary key.
+
+## Database design
+
+The table `grundy_cache` has the primary key `(game, position_key)`. Entries in a primary key have to be unique, so the table can't hold the same row twice. `ON CONFLICT DO NOTHING` makes duplicate inserts get skipped without an error.
+
+The key includes the game name because different games can share the same position text. Kayles `3,4` has the answer 2 and Nim `3,4` has the answer 7, so they need separate rows.
+
+## Running the tests
+
+Postgres.app must be running first, because the API tests use the real cache. In IntelliJ, click the green triangle next to `ServerTest` and choose Run 'ServerTest'. All 6 tests should pass.

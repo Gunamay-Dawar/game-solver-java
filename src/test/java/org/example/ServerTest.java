@@ -60,5 +60,5 @@ public class ServerTest {
             assertEquals(400, response.code());
         });
     }
-    
+
 }
