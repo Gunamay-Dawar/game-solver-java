@@ -35,3 +35,11 @@ Bad input (missing parameter, non-numbers, negative values, over the limits) ret
 
 ## Roadmap
 Postgres cache for results, a simple web page, Docker, deployment.
+
+## Why Postgres
+
+**Why a database?** A HashMap lives in the program's memory, so when the server stops running it's gone and everything gets solved from scratch again. A database keeps the answers on disk.
+
+**Would a HashMap have been just as fast?** Yes, for this project it would have been about as fast, or a bit faster, since it has no database call. Postgres is not faster. What it gives me is that the answers survive when the server stops.
+
+**What I learned:** I learned how to create a table in Postgres and use a primary key.
