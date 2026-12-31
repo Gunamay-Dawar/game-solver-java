@@ -53,3 +53,9 @@ The key includes the game name because different games can share the same positi
 ## Running the tests
 
 Postgres.app must be running first, because the API tests use the real cache. In IntelliJ, click the green triangle next to `ServerTest` and choose Run 'ServerTest'. All 6 tests should pass.
+
+## 2026-12-31: Postgres driver 42.7.9 would not resolve
+What happened: After adding the Postgres driver to pom.xml, IntelliJ showed "Cannot resolve org.postgresql:postgresql:42.7.9" and the Maven panel was empty. Running the cache code gave "No suitable driver found".
+
+What I tried: Reloading Maven and adding the project again, which created duplicate game-solver-java projects.
+What fixed it: Changing the version in pom.xml to 42.7.4 and reloading Maven. After that GrundyCache ran and printed
