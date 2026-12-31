@@ -9,10 +9,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-public class Server {
-    public static void main(String[] args) {
-        Javalin app = Javalin.create();
-        GrundyCache cache = new GrundyCache();
+public class Server { public static void main(String[] args) {
+    createApp(new GrundyCache()).start(7070);
+}
+
+static Javalin createApp(GrundyCache cache) {
+    Javalin app = Javalin.create();
 
         app.get("/health", ctx -> ctx.result("ok"));
 
@@ -100,8 +102,7 @@ public class Server {
         });
 
 
-        app.start(7070);
-    }
+    return app;    }
 
     // Turns the text "4,3" into the list [4, 3]
     static List<Integer> parseRows(String text) {
