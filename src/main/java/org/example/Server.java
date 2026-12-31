@@ -84,13 +84,21 @@ public class Server {
                 throw new BadRequestResponse("At most 4 piles are allowed.");
             }
 
-            int value = new MemoGrundy<>(new Nim()).grundy(piles);
-            ctx.json(Map.of(
-                    "game", "nim",
-                    "piles", piles,
-                    "grundy", value
-            ));
+            String key = keyOf(piles);
+            Optional<Integer> cached = cache.get("nim", key);
+            int value;
+            boolean fromCache;
+            if (cached.isPresent()) {
+                value = cached.get();
+                fromCache = true;
+            } else {
+                value = new MemoGrundy<>(new Nim()).grundy(piles);
+                cache.put("nim", key, value);
+                fromCache = false;
+            }
+            ctx.json(Map.of("game", "nim", "piles", piles, "grundy", value, "cached", fromCache));
         });
+
 
         app.start(7070);
     }
