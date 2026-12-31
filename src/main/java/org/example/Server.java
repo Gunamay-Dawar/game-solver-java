@@ -1,14 +1,18 @@
 package org.example;
 
 import io.javalin.Javalin;
-import java.util.Map;
 import io.javalin.http.BadRequestResponse;
-import java.util.ArrayList;
-import java.util.List;
 
-public class    Server {
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+public class Server {
     public static void main(String[] args) {
         Javalin app = Javalin.create();
+        GrundyCache cache = new GrundyCache();
 
         app.get("/health", ctx -> ctx.result("ok"));
 
@@ -35,13 +39,26 @@ public class    Server {
             if (total > 40) {
                 throw new BadRequestResponse("Too many pins in total (max 40).");
             }
-            // or if the total number of pins across all rows is more than 40
 
-            int value = new MemoGrundy<>(new Kayles()).grundy(rows);
+            String key = keyOf(rows);
+            Optional<Integer> cached = cache.get("kayles", key);
+
+            int value;
+            boolean fromCache;
+            if (cached.isPresent()) {
+                value = cached.get();
+                fromCache = true;
+            } else {
+                value = new MemoGrundy<>(new Kayles()).grundy(rows);
+                cache.put("kayles", key, value);
+                fromCache = false;
+            }
+
             ctx.json(Map.of(
                     "game", "kayles",
                     "rows", rows,
-                    "grundy", value
+                    "grundy", value,
+                    "cached", fromCache
             ));
         });
 
@@ -65,7 +82,7 @@ public class    Server {
             }
             if (piles.size() > 4) {
                 throw new BadRequestResponse("At most 4 piles are allowed.");
-            }            // or if there are more than 4 piles
+            }
 
             int value = new MemoGrundy<>(new Nim()).grundy(piles);
             ctx.json(Map.of(
@@ -74,6 +91,7 @@ public class    Server {
                     "grundy", value
             ));
         });
+
         app.start(7070);
     }
 
@@ -84,5 +102,20 @@ public class    Server {
             rows.add(Integer.parseInt(piece));
         }
         return rows;
+    }
+
+    // Turns [3, 2] into "2,3". Sorted, so [2,3] and [3,2] share one cache entry.
+    static String keyOf(List<Integer> rows) {
+        List<Integer> sorted = new ArrayList<>(rows);
+        Collections.sort(sorted);
+
+        String key = "";
+        for (int row : sorted) {
+            if (!key.isEmpty()) {
+                key = key + ",";
+            }
+            key = key + row;
+        }
+        return key;
     }
 }
