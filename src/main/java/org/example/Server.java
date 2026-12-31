@@ -1,6 +1,7 @@
 package org.example;
 
 import io.javalin.Javalin;
+import java.util.Map;
 import io.javalin.http.BadRequestResponse;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,7 +38,41 @@ public class    Server {
             // or if the total number of pins across all rows is more than 40
 
             int value = new MemoGrundy<>(new Kayles()).grundy(rows);
-            ctx.result("Grundy value of " + rows + " is " + value);
+            ctx.json(Map.of(
+                    "game", "kayles",
+                    "rows", rows,
+                    "grundy", value
+            ));
+        });
+
+        app.get("/grundy/nim", ctx -> {
+            String pilesText = ctx.queryParam("piles");
+            if (pilesText == null || pilesText.isBlank()) {
+                throw new BadRequestResponse("Missing 'piles'. Example: /grundy/nim?piles=3,5");
+            }
+
+            List<Integer> piles;
+            try {
+                piles = parseRows(pilesText);
+            } catch (NumberFormatException e) {
+                throw new BadRequestResponse("'piles' must be whole numbers separated by commas, like 3,5");
+            }
+
+            for (int pile : piles) {
+                if (pile < 0 || pile > 10) {
+                    throw new BadRequestResponse("Each pile must be between 0 and 10.");
+                }
+            }
+            if (piles.size() > 4) {
+                throw new BadRequestResponse("At most 4 piles are allowed.");
+            }            // or if there are more than 4 piles
+
+            int value = new MemoGrundy<>(new Nim()).grundy(piles);
+            ctx.json(Map.of(
+                    "game", "nim",
+                    "piles", piles,
+                    "grundy", value
+            ));
         });
         app.start(7070);
     }
