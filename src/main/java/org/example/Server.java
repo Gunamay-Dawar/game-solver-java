@@ -9,9 +9,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-public class Server { public static void main(String[] args) {
-    createApp(new GrundyCache()).start(7070);
-}
+public class Server {
+
+    public static void main(String[] args) throws Exception {
+        GrundyCache cache = new GrundyCache();
+        cache.createTableIfMissing();
+        // Hosts tell the app which port to use through PORT. Locally it stays 7070.
+        int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "7070"));
+        createApp(cache).start("0.0.0.0", port);
+    }
 
 static Javalin createApp(GrundyCache cache) {
     Javalin app = Javalin.create(config -> {
