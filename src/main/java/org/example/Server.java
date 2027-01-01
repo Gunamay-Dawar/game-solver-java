@@ -14,7 +14,9 @@ public class Server { public static void main(String[] args) {
 }
 
 static Javalin createApp(GrundyCache cache) {
-    Javalin app = Javalin.create();
+    Javalin app = Javalin.create(config -> {
+        config.staticFiles.add("/public", io.javalin.http.staticfiles.Location.CLASSPATH);
+    });
 
         app.get("/health", ctx -> ctx.result("ok"));
 

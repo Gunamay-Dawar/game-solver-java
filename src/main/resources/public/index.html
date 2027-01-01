@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Game solver</title>
+    <style>
+        :root {
+            --bg: #ffffff;
+            --text: #111111;
+            --muted: #555555;
+            --border: #bbbbbb;
+            --accent: #0645ad;
+            --error: #b00020;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #161616;
+                --text: #e8e8e8;
+                --muted: #a0a0a0;
+                --border: #444444;
+                --accent: #8ab4f8;
+                --error: #ff8a80;
+            }
+        }
+        body { margin: 0; font-family: Charter, "Bitstream Charter", Georgia, serif; font-size: 1.05rem; background: var(--bg); color: var(--text); line-height: 1.6; }
+
+        .layout { display: grid; grid-template-columns: minmax(11rem, 1fr) minmax(0, 40rem) minmax(11rem, 1fr); gap: 2.5rem; max-width: 90rem; margin: 2.5rem auto; padding: 0 1.5rem; }
+        aside { position: sticky; top: 2rem; align-self: start; font-size: 0.92rem; }
+        aside h2 { font-size: 1rem; margin-top: 0; }
+        #board svg, #moves svg { display: block; margin: 0.5rem 0; }
+        #moves p { margin: 0 0 1rem 0; }
+        .credit { margin-top: 2rem; padding-top: 0.75rem; border-top: 1px solid var(--border); }
+        .credit a { color: var(--accent); }
+        @media (max-width: 1000px) {
+            .layout { grid-template-columns: minmax(0, 40rem); justify-content: center; }
+            main { order: 1; }
+            #left { order: 2; position: static; }
+            #right { order: 3; position: static; }
+        }
+
+        h1 { font-size: 1.7rem; margin-top: 0; margin-bottom: 0.25rem; }
+        h2 { font-size: 1.25rem; margin-top: 2rem; }
+        h3 { font-size: 1.05rem; }
+        .muted { color: var(--muted); font-size: 0.92rem; }
+        form { margin-top: 1.5rem; }
+        label { display: block; margin-top: 1rem; font-weight: 700; }
+        select, input, button { font-family: ui-monospace, Menlo, monospace; font-size: 0.95rem; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 2px; padding: 0.4rem 0.6rem; margin-top: 0.35rem; }
+        input { width: 100%; box-sizing: border-box; }
+        select { min-width: 14rem; }
+        button { cursor: pointer; }
+        button.primary { background: var(--text); border-color: var(--text); color: var(--bg); margin-top: 1rem; }
+        button:disabled { opacity: 0.6; cursor: default; }
+        :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+        .examples { margin-top: 1.25rem; }
+        .examples button { font-family: inherit; font-size: inherit; border: none; background: none; padding: 0; margin: 0 1rem 0 0; color: var(--accent); text-decoration: underline; }
+        #result { margin-top: 1.5rem; padding-left: 1rem; border-left: 3px solid var(--text); }
+        #result:empty { display: none; }
+        #result.error { border-left-color: var(--error); color: var(--error); }
+        #result p { margin: 0; }
+        pre { font-family: ui-monospace, Menlo, monospace; font-size: 0.95rem; border: 1px solid var(--border); border-radius: 2px; padding: 0.6rem 0.8rem; overflow-x: auto; }
+        #history-section { margin-top: 2rem; }
+        #history { padding-left: 1.25rem; }
+        #explain { margin-top: 2.5rem; border-top: 1px solid var(--border); padding-top: 0.5rem; }
+
+        /* custom cursor: a hollow ring, so the text underneath stays readable */
+        body.custom-cursor, body.custom-cursor * { cursor: none !important; }
+        #cursor { position: fixed; top: 0; left: 0; width: 0; height: 0; pointer-events: none; z-index: 9999; opacity: 0; transition: opacity 0.2s; will-change: transform; }
+        #cursor.visible { opacity: 1; }
+        #cursor-shape { position: absolute; box-sizing: border-box; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; border: 1.5px solid var(--text); background: transparent; transition: width 0.18s, height 0.18s, margin 0.18s, border-radius 0.18s, background-color 0.18s, border-color 0.18s, transform 0.12s; }
+        #cursor-shape::after { content: ""; position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; border-radius: 50%; background: var(--text); transition: opacity 0.15s, background-color 0.18s; }
+        #cursor.link #cursor-shape { width: 44px; height: 44px; margin: -22px 0 0 -22px; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+        #cursor.link #cursor-shape::after { background: var(--accent); }
+        #cursor.text #cursor-shape { width: 2px; height: 24px; margin: -12px 0 0 -1px; border: none; border-radius: 1px; background: var(--text); }
+        #cursor.text #cursor-shape::after { opacity: 0; }
+        #cursor.pressed #cursor-shape { transform: scale(0.75); }
+        @media (prefers-reduced-motion: reduce) {
+            #cursor-shape { transition: none; }
+        }
+    </style>
+</head>
+<body>
+<div id="cursor"><div id="cursor-shape"></div></div>
+
+<div class="layout">
+    <aside id="left">
+        <h2>The board</h2>
+        <div id="board"></div>
+        <p class="muted" id="board-caption"></p>
+    </aside>
+
+    <main>
+        <h1>Game solver</h1>
+        <p class="muted">Computes the Grundy value of a position in Kayles or Nim. A value of 0 means the player to move loses.</p>
+
+        <form id="form">
+            <label for="game">Game</label>
+            <select id="game">
+                <option value="kayles">Kayles (row lengths)</option>
+                <option value="nim">Nim (pile sizes)</option>
+            </select>
+
+            <label for="numbers">Numbers, separated by commas</label>
+            <input id="numbers" type="text" placeholder="4,3" autocomplete="off" required>
+            <p class="muted">Kayles: up to 40 pins in total. Nim: up to 4 piles, each from 0 to 10.</p>
+
+            <button type="submit" class="primary" id="solve">Solve</button>
+        </form>
+
+        <div class="examples">
+            <span class="muted">Examples:</span><br>
+            <button type="button" data-game="kayles" data-numbers="4,3">Kayles 4,3</button>
+            <button type="button" data-game="kayles" data-numbers="12,9">Kayles 12,9</button>
+            <button type="button" data-game="nim" data-numbers="3,5">Nim 3,5</button>
+        </div>
+
+        <div id="result" aria-live="polite"></div>
+
+        <div id="explain-position"></div>
+
+        <section id="history-section" hidden>
+            <h2>Solved this visit</h2>
+            <ol id="history"></ol>
+        </section>
+
+        <section id="explain">
+            <h2 id="explain-title"></h2>
+            <div id="explain-rules"></div>
+        </section>
+    </main>
+
+    <aside id="right">
+        <h2>How a move works</h2>
+        <div id="moves"></div>
+        <p class="credit muted">
+            Created by Gunamay Dawar<br>
+            <a href="https://www.linkedin.com/in/gunamay-dawar/" target="_blank" rel="noopener">LinkedIn</a><br>
+            <a href="mailto:gdawar@uwaterloo.ca">gdawar@uwaterloo.ca</a>
+        </p>
+    </aside>
+</div>
+
+<script>
+    const form = document.getElementById("form");
+    const gameSelect = document.getElementById("game");
+    const numbersInput = document.getElementById("numbers");
+    const solveButton = document.getElementById("solve");
+    const result = document.getElementById("result");
+    const positionBox = document.getElementById("explain-position");
+    const historySection = document.getElementById("history-section");
+    const historyList = document.getElementById("history");
+
+    const gameNames = { kayles: "Kayles", nim: "Nim" };
+    const history = [];
+
+    const rules = {
+        kayles: [
+            "Pins stand in rows. On your turn you knock down one pin, or two pins that are next to each other in the same row. Knocking pins out of the middle of a row splits it into two rows. The player who knocks down the last pin wins.",
+            "Each row is its own small game, so each row gets its own Grundy value. To find it, list every position you can reach in one move and take each one's value. The row's value is the smallest whole number that is not in that list (the mex, short for minimum excluded number). Example: a row of 2 can become a row of 1 (value 1) or nothing (value 0). The list is 0 and 1, so the row of 2 has value 2.",
+            "The value of the whole position is the XOR of the row values. If it is 0, the player to move loses against correct play. If it is above 0, the player to move wins, because there is always a move to a position with value 0."
+        ],
+        nim: [
+            "Stones are in piles. On your turn you take any number of stones, at least one, from a single pile. The player who takes the last stone wins.",
+            "A pile of size n has Grundy value n. From it you can move to a pile of any smaller size, 0 up to n-1, and the smallest whole number missing from that list is n. Example: a pile of 3 can become 0, 1 or 2, so its value is 3.",
+            "The value of the whole position is the XOR of the pile sizes. If it is 0, the player to move loses against correct play. If it is above 0, the player to move wins, by changing one pile so that the XOR becomes 0."
+        ]
+    };
+
+    function addParagraph(container, text) {
+        const p = document.createElement("p");
+        p.textContent = text;
+        container.appendChild(p);
+    }
+
+    function addCaption(container, text) {
+        const p = document.createElement("p");
+        p.className = "muted";
+        p.textContent = text;
+        container.appendChild(p);
+    }
+
+    function addPre(container, text) {
+        const pre = document.createElement("pre");
+        pre.textContent = text;
+        container.appendChild(pre);
+    }
+
+    function renderRules() {
+        const game = gameSelect.value;
+        const container = document.getElementById("explain-rules");
+        container.textContent = "";
+        document.getElementById("explain-title").textContent = "How " + gameNames[game] + " works";
+        for (const text of rules[game]) {
+            addParagraph(container, text);
+        }
+    }
+
+    // ---------- drawings (SVG made from the real numbers) ----------
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    const STEP = 22;
+    const RADIUS = 8;
+
+    function svgEl(name, attributes) {
+        const el = document.createElementNS(SVG_NS, name);
+        for (const key in attributes) {
+            el.setAttribute(key, attributes[key]);
+        }
+        return el;
+    }
+
+    // "up" is a standing pin or a stone, "down" is a dashed outline where one was removed
+    function drawCircle(svg, cx, cy, state) {
+        if (state === "up") {
+            svg.appendChild(svgEl("circle", { cx: cx, cy: cy, r: RADIUS, fill: "currentColor" }));
+        } else {
+            svg.appendChild(svgEl("circle", { cx: cx, cy: cy, r: RADIUS - 1, fill: "none", stroke: "currentColor", "stroke-width": 1.5, "stroke-dasharray": "3 2", opacity: 0.6 }));
+        }
+    }
+
+    function makeSvg(width, height, label) {
+        const svg = svgEl("svg", { viewBox: "0 0 " + width + " " + height, width: "100%", role: "img", "aria-label": label });
+        svg.style.maxWidth = Math.min(width * 1.6, 220) + "px";
+        return svg;
+    }
+
+    // Kayles: one line of pins per row
+    function rowsSvg(rowsOfStates, label) {
+        const width = Math.max(...rowsOfStates.map(function (r) { return r.length; })) * STEP;
+        const height = rowsOfStates.length * STEP;
+        const svg = makeSvg(width, height, label);
+        rowsOfStates.forEach(function (states, row) {
+            states.forEach(function (state, i) {
+                drawCircle(svg, i * STEP + STEP / 2, row * STEP + STEP / 2, state);
+            });
+        });
+        return svg;
+    }
+
+    // Nim: one stack of stones per pile, listed from the bottom up
+    function stacksSvg(stacks, tallest, label) {
+        const gap = 10;
+        const width = stacks.length * (STEP + gap) - gap;
+        const height = tallest * STEP;
+        const svg = makeSvg(width, height, label);
+        stacks.forEach(function (states, col) {
+            states.forEach(function (state, i) {
+                drawCircle(svg, col * (STEP + gap) + STEP / 2, height - i * STEP - STEP / 2, state);
+            });
+        });
+        return svg;
+    }
+
+    function parsePosition(game, text) {
+        const cleaned = text.replace(/\s/g, "");
+        if (cleaned === "") {
+            return { empty: true };
+        }
+        if (!/^\d+(,\d+)*$/.test(cleaned)) {
+            return { problem: "Enter whole numbers separated by commas to see the board." };
+        }
+        const list = cleaned.split(",").map(Number);
+        if (game === "kayles") {
+            const total = list.reduce(function (a, b) { return a + b; }, 0);
+            if (total > 40) {
+                return { problem: "Too many pins to draw (the limit is 40)." };
+            }
+        } else {
+            if (list.length > 4) {
+                return { problem: "Nim allows at most 4 piles." };
+            }
+            if (list.some(function (n) { return n > 10; })) {
+                return { problem: "Each Nim pile must be between 0 and 10." };
+            }
+        }
+        return { list: list };
+    }
+
+    function renderBoard() {
+        const board = document.getElementById("board");
+        const caption = document.getElementById("board-caption");
+        const game = gameSelect.value;
+        board.textContent = "";
+
+        const parsed = parsePosition(game, numbersInput.value);
+        if (parsed.empty) {
+            caption.textContent = "Type a position and it is drawn here.";
+            return;
+        }
+        if (parsed.problem) {
+            caption.textContent = parsed.problem;
+            return;
+        }
+
+        const list = parsed.list;
+        if (game === "kayles") {
+            const rows = list.filter(function (n) { return n > 0; }).map(function (n) { return Array(n).fill("up"); });
+            if (rows.length === 0) {
+                caption.textContent = "No pins left.";
+                return;
+            }
+            board.appendChild(rowsSvg(rows, "Kayles rows of " + list.join(", ") + " pins"));
+            caption.textContent = "Rows of " + list.join(", ") + " pins.";
+        } else {
+            const stacks = list.map(function (n) { return Array(n).fill("up"); });
+            board.appendChild(stacksSvg(stacks, Math.max(1, ...list), "Nim piles of " + list.join(", ") + " stones"));
+            caption.textContent = "Piles of " + list.join(", ") + " stones.";
+        }
+    }
+
+    function renderMoves() {
+        const container = document.getElementById("moves");
+        container.textContent = "";
+
+        if (gameSelect.value === "kayles") {
+            container.appendChild(rowsSvg([["up", "up", "up", "up", "up"]], "A row of 5 pins"));
+            addCaption(container, "A row of 5 pins.");
+            container.appendChild(rowsSvg([["up", "up", "down", "up", "up"]], "The middle pin knocked down"));
+            addCaption(container, "Knock down one pin. Here it is the middle one, so the row becomes two rows of 2.");
+            container.appendChild(rowsSvg([["up", "up", "up", "down", "down"]], "Two neighbouring pins knocked down"));
+            addCaption(container, "Or knock down two pins that are next to each other. Here it is the last two, which leaves a row of 3.");
+        } else {
+            container.appendChild(stacksSvg([["up", "up", "up", "up", "up"]], 5, "A pile of 5 stones"));
+            addCaption(container, "A pile of 5 stones.");
+            container.appendChild(stacksSvg([["up", "up", "up", "down", "down"]], 5, "A pile after taking 2 stones"));
+            addCaption(container, "Take any number of stones from one pile. Here 2 are taken (the dashed circles), so the pile is now 3.");
+        }
+    }
+
+    // ---------- the solver ----------
+    // Lines up the numbers in binary so the XOR can be read column by column
+    function xorTable(labels, values) {
+        const total = values.reduce(function (a, b) { return a ^ b; }, 0);
+        const width = Math.max(total.toString(2).length, ...values.map(function (v) { return v.toString(2).length; }));
+        const labelWidth = Math.max(3, ...labels.map(function (l) { return l.length; }));
+        const lines = [];
+        for (let i = 0; i < values.length; i++) {
+            lines.push(labels[i].padEnd(labelWidth) + "  " + values[i].toString(2).padStart(width, "0") + "  (" + values[i] + ")");
+        }
+        lines.push("-".repeat(labelWidth + 2 + width));
+        lines.push("XOR".padEnd(labelWidth) + "  " + total.toString(2).padStart(width, "0") + "  (" + total + ")");
+        return lines.join("\n");
+    }
+    // Puts the position in the address bar so the link can be shared
+    function updateUrl(game, numbers) {
+        window.history.replaceState(null, "", "?game=" + game + "&numbers=" + numbers);
+    }
+    async function explainPosition(game, numbers) {
+        positionBox.textContent = "";
+        const list = numbers.split(",").map(Number);
+
+        const heading = document.createElement("h2");
+        heading.textContent = "Your position";
+        positionBox.appendChild(heading);
+
+        if (game === "nim") {
+            const total = list.reduce(function (a, b) { return a ^ b; }, 0);
+            addParagraph(positionBox, "A pile's value is its size, so the value of the whole position is the XOR of the sizes. In binary:");
+            addPre(positionBox, xorTable(list.map(function (n) { return "pile of " + n; }), list));
+
+            if (total === 0) {
+                addParagraph(positionBox, "The XOR is 0, so the player to move loses against correct play. Any move changes one pile, which makes the XOR greater than 0, and the opponent can then change one pile to make it 0 again.");
+            } else {
+                for (let i = 0; i < list.length; i++) {
+                    const target = list[i] ^ total;
+                    if (target < list[i]) {
+                        addParagraph(positionBox, "The XOR is " + total + ", which is above 0, so the player to move wins. One winning move: take " + (list[i] - target) + " from the pile of " + list[i] + ", leaving " + target + ". The XOR of the piles is then 0, which leaves the opponent in a losing position.");
+                        break;
+                    }
+                }
+            }
+            return;
+        }
+
+        // Kayles: get the value of each row length from the API, then XOR them
+        const rowValue = {};
+        try {
+            await Promise.all([...new Set(list)].map(async function (length) {
+                if (length === 0) {
+                    rowValue[length] = 0;
+                    return;
+                }
+                const response = await fetch("/grundy/kayles?rows=" + length);
+                if (!response.ok) {
+                    throw new Error("row request failed");
+                }
+                rowValue[length] = (await response.json()).grundy;
+            }));
+        } catch (error) {
+            addParagraph(positionBox, "Could not load the value of each row.");
+            return;
+        }
+
+        const values = list.map(function (n) { return rowValue[n]; });
+        const total = values.reduce(function (a, b) { return a ^ b; }, 0);
+        addParagraph(positionBox, "Each row is solved on its own, and the row values are combined with XOR. In binary:");
+        addPre(positionBox, xorTable(list.map(function (n) { return "row of " + n; }), values));
+
+        if (total === 0) {
+            addParagraph(positionBox, "The XOR is 0, so the player to move loses against correct play. Every move changes one row, which makes the XOR greater than 0, and the opponent can then move back to 0.");
+        } else {
+            addParagraph(positionBox, "The XOR is " + total + ", which is above 0, so the player to move wins. There is always a move to a position with value 0. This page does not show which move it is.");
+        }
+    }
+
+    function showResult(lines, isError) {
+        result.textContent = "";
+        result.className = isError ? "error" : "";
+        for (const line of lines) {
+            const p = document.createElement("p");
+            p.textContent = line;
+            result.appendChild(p);
+        }
+    }
+
+    function addToHistory(game, numbers, grundy) {
+        history.unshift(gameNames[game] + " " + numbers + " gives " + grundy);
+        if (history.length > 5) {
+            history.pop();
+        }
+        historyList.textContent = "";
+        for (const entry of history) {
+            const li = document.createElement("li");
+            li.textContent = entry;
+            historyList.appendChild(li);
+        }
+        historySection.hidden = false;
+    }
+
+    async function solve(game, numbers) {
+        // Kayles takes "rows", Nim takes "piles"
+        const param = game === "kayles" ? "rows" : "piles";
+
+        solveButton.disabled = true;
+        positionBox.textContent = "";
+        showResult(["Solving..."], false);
+
+        try {        const url = "/grundy/" + game + "?" + param + "=" + encodeURIComponent(numbers);
+            const startedAt = performance.now();
+            const response = await fetch(url);
+
+            if (!response.ok) {
+                let message = await response.text();
+                try {
+                    message = JSON.parse(message).title || message;
+                } catch (e) {
+                    // not JSON, keep the plain text
+                }
+                showResult([message], true);
+            } else {
+                const data = await response.json();
+                const elapsed = Math.round(performance.now() - startedAt);
+                const timing = elapsed < 1 ? "under 1 ms" : elapsed + " ms";
+                const first = "Grundy value: " + data.grundy + (data.cached ? " (from cache)" : "") + ", response in " + timing;
+                const second = data.grundy === 0 ? "The player to move loses." : "The player to move wins.";
+                showResult([first, second], false);
+                updateUrl(game, numbers);
+                addToHistory(game, numbers, data.grundy);
+                await explainPosition(game, numbers);
+            }
+        } catch (error) {
+            showResult(["Could not reach the server."], true);
+        } finally {
+            solveButton.disabled = false;
+        }
+    }
+
+    function refreshSide() {
+        renderRules();
+        renderBoard();
+        renderMoves();
+    }
+
+    form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        solve(gameSelect.value, numbersInput.value.replace(/\s/g, ""));
+    });
+
+    gameSelect.addEventListener("change", refreshSide);
+    numbersInput.addEventListener("input", renderBoard);
+
+    for (const button of document.querySelectorAll(".examples button")) {
+        button.addEventListener("click", function () {
+            gameSelect.value = button.dataset.game;
+            numbersInput.value = button.dataset.numbers;
+            refreshSide();
+            solve(button.dataset.game, button.dataset.numbers);
+        });
+    }
+
+    refreshSide();
+
+    // ---------- cursor ----------
+    // If the page was opened from a shared link, fill the form and solve it
+    const startParams = new URLSearchParams(window.location.search);
+    const startGame = startParams.get("game");
+    const startNumbers = startParams.get("numbers");
+    if ((startGame === "kayles" || startGame === "nim") && startNumbers) {
+        gameSelect.value = startGame;
+        numbersInput.value = startNumbers;
+        refreshSide();
+        solve(startGame, startNumbers.replace(/\s/g, ""));
+    }
+    // Only for devices with a mouse. Everyone else keeps the normal cursor.
+    if (window.matchMedia("(pointer: fine)").matches) {
+        const cursor = document.getElementById("cursor");
+        let started = false;
+
+        document.addEventListener("pointermove", function (event) {
+            if (!started) {
+                started = true;
+                document.body.classList.add("custom-cursor");
+            }
+            cursor.style.transform = "translate3d(" + event.clientX + "px, " + event.clientY + "px, 0)";
+            cursor.classList.add("visible");
+
+            const overText = event.target.closest("input, textarea");
+            const overLink = event.target.closest("a, button, select");
+            cursor.classList.toggle("text", Boolean(overText));
+            cursor.classList.toggle("link", Boolean(overLink) && !overText);
+        }, { passive: true });
+
+        document.addEventListener("pointerdown", function () { cursor.classList.add("pressed"); });
+        document.addEventListener("pointerup", function () { cursor.classList.remove("pressed"); });
+        document.documentElement.addEventListener("pointerleave", function () { cursor.classList.remove("visible"); });
+    }
+</script>
+</body>
+</html>
