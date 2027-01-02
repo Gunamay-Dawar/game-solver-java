@@ -1,4 +1,10 @@
+# game-solver-java
+
+![CI](https://github.com/Gunamay-Dawar/game-solver-java/actions/workflows/ci.yml/badge.svg)
+
+Live demo: https://game-solver-java.onrender.com
 ## Results
+
 Kayles, single row of n pins (milliseconds, single run on a MacBook, so treat as approximate):
 
 | Pins | Naive | Memoized |
