@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: gamesolver
+          POSTGRES_PASSWORD: testpassword
+          POSTGRES_DB: gamesolver
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gamesolver"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DB_URL: jdbc:postgresql://localhost:5432/gamesolver
+      DB_USER: gamesolver
+      DB_PASSWORD: testpassword
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Create the cache table
+        run: >
+          psql "postgresql://gamesolver:testpassword@localhost:5432/gamesolver"
+          -c "CREATE TABLE IF NOT EXISTS grundy_cache (game text, position_key text, grundy_value int, PRIMARY KEY (game, position_key));"
+
+      - name: Build and test
+        run: mvn -B verify
