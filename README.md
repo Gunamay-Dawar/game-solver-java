@@ -59,3 +59,7 @@ What happened: After adding the Postgres driver to pom.xml, IntelliJ showed "Can
 
 What I tried: Reloading Maven and adding the project again, which created duplicate game-solver-java projects.
 What fixed it: Changing the version in pom.xml to 42.7.4 and reloading Maven. After that GrundyCache ran and printed
+
+Live demo: https://game-solver-java.onrender.com
+
+The demo runs on Render's free plan, so the first visit after some idle time can take around a minute while the server wakes up. The answers are stored in a Postgres database on Neon.
